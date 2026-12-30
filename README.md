@@ -2,7 +2,9 @@
 
 A three-track train runner set around Sydney. An ibis has your lunch. Swipe to switch tracks, jump and slide, run along the train roofs, and chase it down the line.
 
-Runs in a phone browser. There is no build step and no server.
+**[Play it now](https://ankursingh16.github.io/oi-my-lunch/)**, best on a phone. There is no build step and no server.
+
+Got a score or some feedback? [Post it in Discussions](https://github.com/AnkurSingh16/oi-my-lunch/discussions).
 
 ## Lines
 
