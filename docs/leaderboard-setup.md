@@ -15,7 +15,7 @@ About 15 minutes, once. Use the free **Spark** plan throughout. It has no paymen
 ## 3. Turn on Google login
 1. Go to **Security > Authentication** and start it.
 2. In **Sign-in method**, enable **Google**.
-3. It asks for a support email. **Players may see this address on Google's login screen**, so use one you are happy to make public.
+3. It asks for a support email. **Players may see this address on Google's login screen**, so use one you are happy to make public. To keep a personal address private, create a free [Google Group](https://groups.google.com) with the same account and pick its address instead. Let anyone post to the group, but let only members read it.
 
 ## 4. Turn on GitHub login
 1. In **Sign-in method**, enable **GitHub**. Copy the callback address it shows, which ends in `/__/auth/handler`.
