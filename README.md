@@ -4,6 +4,8 @@ A three-track train runner set around Sydney. An ibis has your lunch. Swipe to s
 
 **[Play it now](https://ankursingh16.github.io/oi-my-lunch/)**, best on a phone. There is no build step and no server.
 
+Signing in to the leaderboard is optional. [How your data is handled](https://ankursingh16.github.io/oi-my-lunch/privacy.html).
+
 Got a score or some feedback? [Post it in Discussions](https://github.com/AnkurSingh16/oi-my-lunch/discussions).
 
 ## Lines

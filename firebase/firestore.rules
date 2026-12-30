@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function isMe(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Nicknames come from fixed lists, so nobody can post a real name or a rude one.
+    // Keep these lists the same as NAMES in game/js/cloud.js (a test checks).
+    function nameOk(n) {
+      return n is string && n.matches('(Cheeky|Speedy|Sunny|Salty|Sneaky|Mighty|Dusty|Breezy|Lucky|Rowdy|Zippy|Cosmic) (Galah|Wombat|Quokka|Bilby|Possum|Magpie|Numbat|Echidna|Dingo|Lorikeet|Goanna|Wallaby) [1-9][0-9]{0,2}');
+    }
+
+    // One row per player per line.
+    match /boards/{line}/scores/{uid} {
+      function scoreOk() {
+        let d = request.resource.data;
+        return line in ['harbour', 'bay', 'surf', 'mountain']
+          && d.keys().hasOnly(['name', 'score', 'at']) && d.keys().hasAll(['name', 'score', 'at'])
+          && nameOk(d.name) && d.score is int && d.score > 0 && d.score <= 500000
+          && d.at == request.time;
+      }
+      allow list: if request.query.limit <= 25;
+      allow get, delete: if isMe(uid);
+      allow create: if isMe(uid) && scoreOk();
+      // Scores only go up. An equal score is a nickname change.
+      allow update: if isMe(uid) && scoreOk()
+        && request.resource.data.score >= resource.data.score
+        && request.time > resource.data.at + duration.value(5, 's');
+    }
+
+    // Private: nickname and saved progress, readable only by its owner.
+    match /players/{uid} {
+      function playerOk() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'progress', 'at']) && d.keys().hasAll(['name', 'progress', 'at'])
+          && nameOk(d.name) && d.at == request.time && d.progress is map
+          && d.progress.keys().hasOnly(['v', 'best', 'runs', 'metres', 'stations', 'coins', 'snacks', 'line'])
+          && d.progress.best is map
+          && d.progress.best.keys().hasOnly(['harbour', 'bay', 'surf', 'mountain']);
+      }
+      allow get, delete: if isMe(uid);
+      allow create, update: if isMe(uid) && playerOk();
+    }
+  }
+}

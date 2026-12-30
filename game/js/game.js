@@ -109,7 +109,8 @@
   let g = R.create(7, 0), mode = 'title', clock = 0, phase = 0, deadFor = 0, shake = 0, gap = 15, birdX = 0, birdY = 4, honked = new Set();
   // ---------- Saved progress (this device only) ----------
   const old = store.get('best') || 0;             // from the first prototype
-  const P = Object.assign({ v: 1, best: old ? { harbour: old } : {}, runs: 0, metres: 0, stations: 0, coins: 0, snacks: 0, line: 0 }, store.get('progress'));
+  const blank = () => ({ v: 1, best: {}, runs: 0, metres: 0, stations: 0, coins: 0, snacks: 0, line: 0 });
+  const P = Object.assign(blank(), old ? { best: { harbour: old } } : {}, store.get('progress'));
   const save = () => store.set('progress', P), num = n => Math.floor(n).toLocaleString('en-AU');
   const isOpen = i => P.stations >= R.LINES[i].opens;
   let pickNow = Math.max(0, Math.min(R.LINES.length - 1, P.line | 0));
@@ -128,7 +129,7 @@
   function home() { mode = 'title'; me.root.rotation.set(0, 0, 0); deadFor = 0; pick(pickNow); show('title'); }
 
   const lessons = store.get('lessons') || { up: 0, down: 0, side: 0 };
-  const show = (...ids) => ['hud', 'title', 'paused', 'over'].forEach(i => { $(i).hidden = !ids.includes(i); });
+  const show = (...ids) => ['hud', 'title', 'paused', 'over', 'board'].forEach(i => { $(i).hidden = !ids.includes(i); });
   const text = (id, v) => { v = String(v); if ($(id).textContent !== v) $(id).textContent = v; };
   function clear() { for (const o of things.values()) drop(o); things.clear(); for (const o of chunks.values()) drop(o); chunks.clear(); honked.clear(); }
   function start() {
@@ -142,7 +143,7 @@
     mode = 'over';
     const l = R.LINES[g.line], s = Math.floor(g.score), was = P.best[l.id] || 0, rec = s > was, shut = R.LINES.filter((_, i) => !isOpen(i));
     if (rec) P.best[l.id] = s;
-    P.runs++; P.metres += Math.floor(g.dist); P.stations += g.stations; P.coins += g.coins; P.snacks += g.snacks; save();
+    P.runs++; P.metres += Math.floor(g.dist); P.stations += g.stations; P.coins += g.coins; P.snacks += g.snacks; save(); Board.afterRun();
     const opened = shut.filter(x => P.stations >= x.opens).map(x => x.name);
     shareUp(l, s);
     const why = { train: ['Train wins', 'Trains can’t swerve. You can.'], block: ['Track work', 'That sandstone has been there since Tuesday.'], escaped: ['Lunch is gone', 'Two stumbles in a row and the ibis got away.'] }[g.over];
@@ -154,12 +155,12 @@
   function shareUp(l, s) {
     const cfg = window.GAME_CONFIG || {};
     shareText = `I scored ${num(s)} on the ${l.name} in Oi! My Lunch, reached ${g.stations} station${g.stations === 1 ? '' : 's'}, and the ibis still has my lunch.` + (cfg.url ? ' ' + cfg.url : '');
-    text('share', 'Share score'); $('github').hidden = !cfg.repo;
+    text('share', 'Share'); $('github').hidden = !cfg.repo;
     if (cfg.repo) $('github').href = `https://github.com/${cfg.repo}/discussions/new?category=show-and-tell&title=${encodeURIComponent(`${num(s)} on the ${l.name}`)}&body=${encodeURIComponent(shareText + '\n\n**How was it?** Tell us what you liked and what felt off.\n')}`;
   }
   $('share').onclick = async () => {
     if (navigator.share) try { return await navigator.share({ text: shareText }); } catch (e) { if (e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(shareText); text('share', 'Copied to paste'); } catch { text('whyText', shareText); text('share', 'Copy it from above'); }
+    try { await navigator.clipboard.writeText(shareText); text('share', 'Copied'); } catch { text('whyText', shareText); text('share', 'Copy above'); }
   };
   $('home').onclick = home;
   $('go').onclick = $('again').onclick = start; $('pause').onclick = pause; $('resume').onclick = resume;
@@ -179,7 +180,7 @@
     touch.done = true;
   });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { touch = null; });
-  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (!e.target.closest('#rows')) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', e => {
     const a = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ' ': 'up', ArrowDown: 'down', s: 'down' }[e.key];
     if (e.key === 'Escape' || e.key === 'p') return mode === 'paused' ? resume() : pause();
@@ -325,7 +326,7 @@
   let last = performance.now(), slow = 0, frames = 0, tried = 0, tune = 0; const full = ratio;
   function frame(t) {
     requestAnimationFrame(frame);
-    const raw = (t - last) / 1000; last = t; if (mode === 'paused') return;
+    const raw = (t - last) / 1000; last = t; if (mode === 'paused' || mode === 'board') return;
     const dt = Math.min(.05, Math.max(0, raw)); clock += dt;
     if (mode === 'title') { R.bot(g); if (g.over) { clear(); g = R.create(7, pickNow); } }
     for (let left = dt; left > 1e-5; left -= 1 / 60) R.step(g, Math.min(left, 1 / 60));
@@ -343,6 +344,13 @@
     }
   }
 
+  let from = 'title';
+  Board.init({
+    P, save, lines: R.LINES, line: () => mode === 'title' ? pickNow : g.line,
+    fresh() { delete P.uid; Object.assign(P, blank()); save(); },
+    open() { from = mode; mode = 'board'; show('board'); },
+    close() { if (from === 'title') home(); else { mode = from; show('over'); } },
+  });
   drop(take('portal', M.portal)); for (const k of ['coffee', 'magnet', 'shield']) drop(modelFor({ kind: 'power', type: k }));
   const debug = window.__game = { get g() { return g; }, set dist(d) { g.dist = d; g.items = []; g.cursor = d + 40; g.busy = [0, 0, 0]; g.plan = [{ s: d, lane: g.lane }]; g.safe = g.lane; }, info: gl.info, pick, P, get ratio() { return ratio; } };
   $('load').hidden = true; home(); requestAnimationFrame(frame);

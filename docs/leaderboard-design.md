@@ -1,6 +1,6 @@
-# Logins and leaderboard: proposed design
+# Logins and leaderboard: design
 
-**Status:** proposal. Nothing here is built.
+**Status:** Google and GitHub logins, the leaderboard, cloud progress and data deletion are built and tested against a local copy of Firebase. They stay hidden until `firebase` is set in `game/js/config.js` ([setup steps](leaderboard-setup.md)). Facebook and TikTok are not built.
 
 ## Goal
 Players can compare scores per line and keep progress across devices, at no running cost to the maintainer.
@@ -8,7 +8,7 @@ Players can compare scores per line and keep progress across devices, at no runn
 ## Rules
 - Playing never needs an account. Signing in adds the leaderboard and cloud-saved progress.
 - No service that can send a bill. If a free limit is hit, the leaderboard stops for the day and the game carries on.
-- Players choose a nickname. Real names, emails and profile photos are never shown.
+- Players get a random nickname from fixed word lists and can swap it for another. Free text is not allowed, so there is nothing to moderate. Real names, emails and profile photos are never shown.
 - Players can delete their account and scores from inside the game.
 
 ## Approaches
@@ -23,12 +23,12 @@ Players can compare scores per line and keep progress across devices, at no runn
 
 ## Data
 - `players/{uid}`: nickname, saved progress.
-- `scores/{line}_{uid}`: nickname, best score, stations, date. One row per player per line.
+- `boards/{line}/scores/{uid}`: nickname, best score, date. One row per player per line.
 - The leaderboard reads the top 25 for a line and caches it for five minutes, to stay inside the free limits.
 
 ## Cheating
 The code is public and scores come from the player's device, so a determined cheat can fake one. Database rules will reject impossible scores and let players write only their own row. That stops casual cheating, not all of it.
 
 ## Before launch
-- A privacy policy page and a data deletion page (also needed for Facebook and TikTok).
+- Facebook and TikTok also need a public data deletion page.
 - A check on Australian rules for children's data and accounts.
