@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Oi! My Lunch</title>
+<meta name="claude:search" content="Oi! My Lunch is a 3D endless runner game set on a cartoon Sydney railway. Swipe to switch tracks, jump and slide past double-decker trains while chasing the ibis that stole your lunch. Four lines to run: harbour, bay, surf and mountain, with progress saved on the device. Bright violet, cream and coral look. Also described as a train runner or subway runner.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800;900&display=swap">
+<style>
+:root{color-scheme:light;--violet:#46318f;--lilac:#6b4fc8;--cream:#fff0d2;--coral:#ff5d47;--gold:#ffc928;--ink:#1d1b33}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#b9a6e6}
+body{color:var(--ink);font:600 18px/1.35 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{font:900 26px/1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;color:var(--ink);background:var(--gold);border:0;border-radius:14px;min-height:56px;padding:0 28px;box-shadow:0 5px 0 #c98f00;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #c98f00}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column}
+.ui button{pointer-events:auto}
+#title{align-items:center;justify-content:space-between;padding:7vh 20px 4vh;text-align:center}
+h1{margin:0;font:900 clamp(72px,21vw,124px)/.8 "Sofia Sans Condensed","Arial Narrow",sans-serif;color:var(--cream);transform:rotate(-4deg);text-shadow:0 3px 0 var(--violet),0 6px 0 var(--violet),0 9px 0 var(--violet)}
+.plate{background:var(--violet);color:var(--cream);border-radius:18px;padding:16px 18px;width:min(100%,380px);display:grid;gap:12px}
+.plate p{margin:0;font-size:20px;line-height:1.25}
+.line{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:8px;align-items:center}.line b,.line span,.line small{display:block;line-height:1.15}.line b{font-size:30px;font-weight:900}.line span{font-size:18px}.line small{font-size:16px;color:var(--gold);margin-top:3px}
+.line button{width:46px;min-height:46px;padding:0;background:var(--lilac);box-shadow:none;display:grid;place-items:center}.line svg{width:24px;height:24px;stroke:var(--cream);fill:none;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+button:disabled{background:#8d80bd;color:var(--ink);box-shadow:none;cursor:default}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.two button{font-size:20px;min-height:48px;padding:0 6px;background:var(--violet);color:var(--cream);box-shadow:none}
+#github{color:var(--violet);font-size:18px;padding:8px}
+.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:16px}
+.moves svg{display:block;margin:0 auto 4px;width:34px;height:34px;stroke:var(--gold);fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#hud{padding:12px 14px;gap:8px}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.next{background:var(--violet);color:var(--cream);border-radius:12px;padding:7px 12px 9px;width:min(46vw,210px)}
+.next small{display:block;font-size:14px;opacity:.85;line-height:1.1}.next b{display:block;font-size:22px;line-height:1.1;white-space:nowrap}
+.bar{height:5px;border-radius:3px;background:#ffffff40;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);transform-origin:left;transform:scaleX(0)}
+.nums{text-align:right;color:#fff;text-shadow:0 2px 0 #1d1b33a0,0 0 10px #1d1b3380;font-variant-numeric:tabular-nums}
+#score{font-size:38px;font-weight:900;line-height:.95}#coins{font-size:22px;font-weight:800}
+#coins::before{content:"";display:inline-block;width:15px;height:15px;border-radius:50%;background:var(--gold);box-shadow:inset 0 0 0 2.5px #d99a00;margin-right:6px;vertical-align:-1px}
+.icons{display:flex;gap:8px}
+.icons button{width:46px;min-height:46px;padding:0;border-radius:12px;background:var(--violet);box-shadow:none;display:grid;place-items:center}
+.icons svg{width:22px;height:22px;stroke:var(--cream);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#powers{display:grid;gap:6px;justify-items:start}
+#powers span{background:var(--cream);border-radius:9px;padding:4px 10px;font-weight:800;font-size:17px}
+#powers .warn{background:var(--coral);color:#fff}
+#toast{position:absolute;left:0;right:0;top:25%;text-align:center;font-weight:900;font-size:36px;line-height:1.05;color:#fff;padding:0 20px;text-shadow:0 3px 0 var(--violet),0 0 16px #1d1b3399;opacity:0}
+#toast.on{animation:pop 1.6s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.06)}20%,75%{opacity:1;transform:none}100%{opacity:0}}
+#hint{position:absolute;left:0;right:0;bottom:9%;text-align:center}#hint b{display:inline-block;background:var(--gold);border-radius:14px;padding:10px 20px;font-size:26px;font-weight:900}
+.card{align-items:center;justify-content:center;padding:20px;background:#2a1d5ccc}
+.card>div{background:var(--cream);border-radius:22px;padding:24px 22px;width:min(100%,360px);text-align:center;display:grid;gap:14px}
+.card h2{margin:0;font:900 46px/.95 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;color:var(--violet)}
+.card p{margin:0;font-size:19px}
+.card dl{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.card dt{font-size:15px}.card dd{margin:0;font-size:30px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#final{font-size:68px;font-weight:900;line-height:.9;color:var(--coral);font-variant-numeric:tabular-nums}
+#load{align-items:center;justify-content:center;color:var(--violet);font-weight:900;font-size:30px;background:#b9a6e6;text-align:center;padding:24px}
+@media(max-height:620px){#title{padding-block:3vh}h1{font-size:72px}.plate{gap:10px;padding:12px 16px}}
+@media(prefers-reduced-motion:reduce){#toast.on{animation-timing-function:step-end}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Oi! My Lunch game view"></canvas>
+<div class="ui" id="hud" hidden>
+  <div class="row">
+    <div class="next"><small>Next stop</small><b id="next">Redfern</b><div class="bar"><i id="prog"></i></div></div>
+    <div class="nums"><div id="score">0</div><div id="coins">0</div></div>
+  </div>
+  <div class="row"><div id="powers"></div><div class="icons">
+    <button id="mute" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M17 9a4 4 0 0 1 0 6"/></svg></button>
+    <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div></div>
+  <div id="toast" role="status"></div><div id="hint" hidden><b></b></div>
+</div>
+<div class="ui" id="title" hidden>
+  <h1>Oi! My<br>Lunch</h1>
+  <div class="plate">
+    <div class="line"><button id="prev" aria-label="Previous line"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div role="status"><b id="lineName">Harbour run</b><span id="lineEnds">Newtown to Milsons Point</span><small id="lineBest">No runs yet</small></div>
+      <button id="nextLine" aria-label="Next line"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="moves">
+      <div><svg viewBox="0 0 34 34"><path d="M4 17h26M10 11l-6 6 6 6M24 11l6 6-6 6"/></svg>Switch track</div>
+      <div><svg viewBox="0 0 34 34"><path d="M17 29V5M9 13l8-8 8 8"/></svg>Jump</div>
+      <div><svg viewBox="0 0 34 34"><path d="M17 5v24M9 21l8 8 8-8"/></svg>Slide</div>
+    </div>
+    <button id="go">Chase that ibis</button>
+  </div>
+</div>
+<div class="ui card" id="paused" hidden><div><h2>Paused</h2><p>The ibis is waiting. Smugly.</p><button id="resume">Keep running</button></div></div>
+<div class="ui card" id="over" hidden><div>
+  <h2 id="why"></h2><p id="whyText"></p><div id="final">0</div><p id="record"></p>
+  <dl><div><dt>Coins</dt><dd id="fCoins">0</dd></div><div><dt>Stations</dt><dd id="fStations">0</dd></div><div><dt>Snacks back</dt><dd id="fSnacks">0</dd></div></dl>
+  <button id="again">Run again</button>
+  <div class="two"><button id="share">Share score</button><button id="home">Change line</button></div>
+  <a id="github" target="_blank" rel="noopener" hidden>Post your score and thoughts on GitHub</a></div></div>
+<div class="ui" id="load">Waiting for the next train…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.1/three.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/models.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

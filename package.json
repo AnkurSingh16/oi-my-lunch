@@ -1,0 +1,11 @@
+{
+  "name": "oi-my-lunch",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A Sydney train runner. An ibis has your lunch.",
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 -m http.server 8123 --directory game",
+    "test": "node --test test/*.test.js"
+  }
+}
