@@ -48,7 +48,9 @@ Pull requests are welcome. Please keep it original: no transport agency logos, l
 
 ## Privacy
 
-Progress is saved in your browser and nowhere else. The game itself collects nothing. It loads Three.js from cdnjs and a font from Google Fonts, so those services see a normal web request.
+If you play without signing in, your progress stays in your browser. The game has no ads and no tracking. It loads Three.js from cdnjs and a font from Google Fonts, and opening the leaderboard contacts Google, so those services see a normal web request.
+
+Signing in to the leaderboard is optional. If you do, Google Firebase stores your login details, a random nickname, your best scores and your saved progress. Your nickname and scores are public. The [privacy page](https://ankursingh16.github.io/oi-my-lunch/privacy.html) says exactly what is kept and how to delete it.
 
 ## Credits and licence
 
