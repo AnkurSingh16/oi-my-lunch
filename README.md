@@ -8,6 +8,10 @@ Signing in to the leaderboard is optional. [How your data is handled](https://an
 
 Got a score or some feedback? [Post it in Discussions](https://github.com/AnkurSingh16/oi-my-lunch/discussions).
 
+## How to win
+
+A run is a work week. Each day, Monday to Friday, is one trip along the line, and wins back one of your five lunch items. Every day is harder than the last. Finish Friday and you win the line. After that you can stop, or run overtime until you crash.
+
 ## Lines
 
 | Line | From and to | Opens |

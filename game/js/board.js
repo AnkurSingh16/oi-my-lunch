@@ -10,16 +10,17 @@ const Board = (() => {
     const on = !!Cloud.uid(); $('joinBox').hidden = on; $('meBox').hidden = !on; $('meName').textContent = Cloud.name;
     sure = false; $('erase').textContent = 'Delete my data';
   }
-  async function list() {
-    const mine = ++turn, l = game.lines[line], ol = $('rows'); $('boardLine').textContent = l.name; ol.replaceChildren(); say('Loading scores…');
+  async function list(first) {
+    let late = ''; const mine = ++turn, l = game.lines[line], ol = $('rows'); $('boardLine').textContent = l.name; ol.replaceChildren(); say('Loading scores…');
     try {
-      await Cloud.load(); const rows = await Cloud.top(l.id); if (mine !== turn) return;
+      await Cloud.load(); if (first && Cloud.uid()) await sync().catch(e => { late = Cloud.why(e); });   // retry anything that did not post
+      const rows = await Cloud.top(l.id); if (mine !== turn) return;
       ol.replaceChildren(...rows.map((r, i) => {
         const li = document.createElement('li'), cells = [i + 1, r.name, num(r.score)].map(v => { const s = document.createElement('span'); s.textContent = v; return s; });
         li.append(...cells); if (r.uid === Cloud.uid()) { li.className = 'me'; li.setAttribute('aria-current', 'true'); } return li;
       }));
       const me = ol.querySelector('.me'); ol.scrollTop = me ? me.offsetTop - ol.offsetTop - (ol.clientHeight - me.offsetHeight) / 2 : 0; const best = game.P.best[l.id];
-      say(!rows.length ? 'No scores yet. The top spot is yours to take.' : best && Cloud.uid() && !rows.some(r => r.uid === Cloud.uid()) ? `Your best is ${num(best)}. Beat ${num(rows[rows.length - 1].score)} to make the top 25.` : '');
+      say(!rows.length ? 'No scores yet. The top spot is yours to take.' : best && Cloud.uid() && !rows.some(r => r.uid === Cloud.uid()) ? `Your best is ${num(best)}. Beat ${num(rows[rows.length - 1].score)} to make the top 25.` : late);
     } catch (e) { if (mine === turn) say(Cloud.why(e)); }
     who();
   }
@@ -36,7 +37,7 @@ const Board = (() => {
   };
   const join = id => run(async () => { await Cloud.signIn(id); say('Saving your progress…'); await sync(); await list(); });
 
-  function open() { line = game.line(); game.open(); $('board').hidden = false; who(); list(); $('shut').focus(); }
+  function open() { line = game.line(); game.open(); $('board').hidden = false; who(); list(true); $('shut').focus(); }
   function init(g) {
     game = g; for (const id of ['boardTitle', 'boardOver']) { $(id).hidden = !Cloud.enabled; $(id).onclick = open; }
     if (!Cloud.enabled) return;
@@ -51,7 +52,15 @@ const Board = (() => {
     const erase = run(async () => { await Cloud.remove(); account(null); delete game.P.uid; game.save(); await list(); say('Your account and scores are deleted.'); });
     if (hasAccount()) setTimeout(() => Cloud.load().then(() => Cloud.uid() ? sync() : account(null)).catch(() => {}), 1200);
   }
-  // After a run: post quietly in the background if signed in. Anything missed goes up next time.
-  const afterRun = () => { if (Cloud.enabled && Cloud.uid()) sync().catch(() => {}); };
+  // After a run: post if signed in, and always say what happened.
+  let runs = 0;
+  async function afterRun(best) {
+    const el = $('posted'), me = ++runs, tell = t => { if (me === runs) { el.textContent = t; el.hidden = !t; } };
+    if (!Cloud.enabled) return tell('');
+    if (!hasAccount()) return tell('Not on the leaderboard yet. Tap Scores to sign in.');
+    tell('Posting your score…');
+    try { await Cloud.load(); if (!Cloud.uid()) { account(null); return tell('You’re signed out. Tap Scores to sign in and post.'); } await sync(); tell(best ? 'Posted to the leaderboard.' : 'Your best is on the leaderboard.'); }
+    catch { tell('Your score didn’t post, but it’s saved here. Tap Scores to try again.'); }
+  }
   return { init, afterRun };
 })();

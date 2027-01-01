@@ -38,10 +38,13 @@ test('every line calls at its stations in order, there and back', () => {
     assert.deepEqual(names, [...line.stops.slice(1), ...line.stops.slice(0, 5).reverse()], line.id);
   });
 });
-test('finishing a flat white wins back a snack', () => { const g = empty({ kind: 'power', type: 'coffee', lane: 1, s: 10, y: 1 }); run(g, 9); assert.equal(g.snacks, 1); });
-test('runs start brisk, keep building, and top out where they did', () => {
-  assert.ok(R.baseSpeed(0) >= 16); assert.equal(R.baseSpeed(9000), 29);
-  for (let d = 0; d < 9000; d += 50) { assert.ok(R.baseSpeed(d + 50) >= R.baseSpeed(d)); assert.ok(R.baseSpeed(d) >= Math.min(29, 13 + d * .0042) - 1e-9); }
+test('finishing a flat white pays a bonus, but only finished days win lunch back', () => {
+  const g = empty({ kind: 'power', type: 'coffee', lane: 1, s: 10, y: 1 }); run(g, 9);
+  assert.equal(g.snacks, 0); assert.ok(g.events.some(e => e.t === 'perk'));
+});
+test('runs start brisk and keep building, never slower than before', () => {
+  assert.ok(R.baseSpeed(0) >= 16); assert.equal(R.baseSpeed(1e6), 38);
+  for (let d = 0; d < 20000; d += 50) { assert.ok(R.baseSpeed(d + 50) >= R.baseSpeed(d)); assert.ok(R.baseSpeed(d) >= Math.min(29, 13 + d * .0042) - 1e-9); }
 });
 test('sliding at any moment of the magpie warning gets you under it', () => {
   for (const dist of [0, 1500, 5000]) for (let early = R.SWOOP; early > .08; early -= .05) {

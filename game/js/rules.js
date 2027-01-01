@@ -11,7 +11,24 @@
     { id: 'mountain', name: 'Mountain run', opens: 15, stops: ['Penrith', 'Emu Plains', 'Springwood', 'Wentworth Falls', 'Leura', 'Katoomba'], legs: ['river', 'bush', 'cliffs', 'bush', 'cliffs'], under: [], look: 'bush' },
   ];
   const laneX = l => (l - 1) * LANE;
-  const baseSpeed = d => Math.min(29, Math.max(16.5 + d * 0.00275, 13 + d * 0.0042));
+  // A run is a working week. Each day is one trip along the line, and wins back one lunch item.
+  // lead: seconds of clear track before a pattern. gap: seconds between obstacles in it. hard: how full the other lanes are.
+  const DAY = LEG * 5, WEEK = DAY * 5, LUNCH = ['Sausage roll', 'Lamington', 'Meat pie', 'Finger bun', 'Dim sim'];
+  const BASE = ['corridor', 'corridor', 'ramp', 'hurdles', 'oncoming', 'oncoming', 'magpie'];
+  const DAYS = [
+    { name: 'Monday', tip: 'Get that lunch back', lead: 1.2, gap: 1.45, hard: .3, pool: BASE },
+    { name: 'Tuesday', tip: 'More trains today', lead: 1.15, gap: 1.35, hard: .7, pool: [...BASE, 'corridor', 'hurdles'] },
+    { name: 'Wednesday', tip: 'Trains on both sides', lead: 1.05, gap: 1.22, hard: .85, pool: [...BASE, 'twin', 'twin', 'hurdles'] },
+    { name: 'Thursday', tip: 'Magpies hunt in pairs', lead: .95, gap: 1.1, hard: 1, pool: [...BASE, 'twin', 'pair', 'pair', 'hurdles'] },
+    { name: 'Friday', tip: 'Everything at once', lead: .88, gap: 1, hard: 1, pool: ['corridor', 'corridor', 'ramp', 'hurdles', 'hurdles', 'hurdles', 'twin', 'pair', 'pair'] },
+  ];
+  const dayAt = s => Math.floor((s + 30) / DAY);
+  function tuning(s) {
+    const d = dayAt(s); if (d < 5) return DAYS[d];
+    const o = Math.min(1, (s - WEEK) / 6000);                  // overtime tightens until almost nobody lasts
+    return { ...DAYS[4], lead: .85 - .13 * o, gap: .95 - .11 * o };
+  }
+  const baseSpeed = d => d > 3810 ? Math.min(38, 29 + (d - 3810) * 0.0007) : Math.min(29, Math.max(16.5 + d * 0.00275, 13 + d * 0.0042));
   // Every line runs to its last stop and back, forever.
   const stop = n => { const m = n % 10; return m > 5 ? 10 - m : m; };
   const stationName = (line, n) => LINES[line].stops[stop(n)];
@@ -26,14 +43,14 @@
     };
   }
 
-  function create(seed, line = 0) {
+  function create(seed, line = 0, from = 0) {
     const g = {
       line,
-      rand: rng(seed), dist: 0, v: 13, score: 0, coins: 0, snacks: 0, stations: 0,
+      rand: rng(seed), dist: from, v: baseSpeed(from), won: false, score: 0, coins: 0, snacks: 0, stations: 0,
       lane: 1, x: 0, y: 0, ground: 0, vy: 0, air: false, roll: 0, rollNext: false, jumpBuf: 0,
       wobble: 0, grace: 0, coffee: 0, magnet: 0, shield: false,
-      over: null, items: [], plan: [{ s: 0, lane: 1 }], events: [],
-      cursor: 34, safe: 1, busy: [0, 0, 0], nextPower: 170, blocks: 0, id: 0,
+      over: null, items: [], plan: [{ s: from, lane: 1 }], events: [],
+      cursor: from + 34, safe: 1, busy: [0, 0, 0], nextPower: from + 170, blocks: from ? 3 : 0, id: 0,
     };
     fill(g);
     return g;
@@ -62,13 +79,21 @@
   const free = (g, lane, s) => s > g.busy[lane];
 
   function block(g) {
-    const r = g.rand, v = baseSpeed(g.cursor), n = g.blocks++, hard = Math.min(1, g.cursor / 2600);
+    const r = g.rand, v = baseSpeed(g.cursor), D = tuning(g.cursor), hard = D.hard;
+    // Nothing may hang over the end of a day: finish it with a coin run, then a clear stretch.
+    const close = (dayAt(g.cursor) + 1) * DAY - 30;
+    if (g.cursor + v * D.lead + Math.max(2 * D.gap * v + 12, 78) > close) {
+      coins(g, g.safe, g.cursor + 8, close - 8, .9);
+      g.plan.push({ s: g.cursor, lane: g.safe }); g.cursor = close + v * 1.7; return;
+    }
+    const n = g.blocks++;
     const p0 = g.safe, opts = [p0 - 1, p0, p0 + 1].filter(l => l >= 0 && l < 3);
     const p = g.safe = n === 0 ? 1 : opts[Math.floor(r() * opts.length)];
     const others = [0, 1, 2].filter(l => l !== p);
     g.plan.push({ s: g.cursor, lane: p });
-    const b = g.cursor + v * 1.2 + 6, step = v * 1.45;
-    const small = () => r() < .5 ? 'low' : 'high';
+    const b = g.cursor + v * D.lead + 6, step = v * D.gap;
+    // Once it is this tight, back-to-back jumps would outrun the landing, so never ask for two in a row.
+    let was = ''; const small = () => r() < .5 ? 'low' : 'high', mine = () => was = was === 'low' && D.gap < 1 ? 'high' : small();
     let end = b;
 
     if (g.cursor > g.nextPower) {
@@ -78,16 +103,17 @@
     }
 
     let pick = n < 1 ? 'hurdles' : n < 2 ? 'corridor' : n < 3 ? 'ramp'
-      : ['corridor', 'corridor', 'ramp', 'hurdles', 'oncoming', 'oncoming', 'magpie'][Math.floor(r() * 7)];
+      : D.pool[Math.floor(r() * D.pool.length)];
 
     // A boom teaches the slide before any magpie asks for it.
-    const teach = pick === 'magpie' && !g.boom; if (teach) pick = 'hurdles';
+    const teach = (pick === 'magpie' || pick === 'pair') && !g.boom; if (teach) pick = 'hurdles';
+    if (g.log) g.log.push({ s: g.cursor, pick });
 
     if (pick === 'hurdles') {
       const rows = n < 1 ? 1 : 2 + Math.floor(r() * 2);
       for (let i = 0; i < rows; i++) {
         const s = b + i * step;
-        hurdle(g, p, s, v, n < 1 ? 'low' : teach && !i ? 'high' : small());
+        hurdle(g, p, s, v, n < 1 ? 'low' : teach && !i ? 'high' : mine());
         for (const l of others) if (free(g, l, s) && r() < .55 + hard * .35) put(g, r() < .45 ? 'block' : small(), l, s);
         end = s + 4;
       }
@@ -100,7 +126,7 @@
       end = b + L;
       let s = b + 6;
       while (s < end - 4) {
-        if (n > 2 && r() < .45 + hard * .3) hurdle(g, p, s, v, small());
+        if (n > 2 && r() < .45 + hard * .3) hurdle(g, p, s, v, mine());
         else coins(g, p, s - 3, s + 6, .9);
         s += step;
       }
@@ -123,6 +149,16 @@
       if (free(g, o, b) && r() < .35 + hard * .4) put(g, 'train', o, b, { len: CAR, paint: Math.floor(r() * 3) });
       end = b + 4 + L;
       if (r() < .5) hurdle(g, p, b + 12, v, small()); else coins(g, p, b, b + 22, .9);
+    } else if (pick === 'twin') {
+      for (const l of others) if (free(g, l, b)) { put(g, 'train', l, b + 4, { len: 2 * CAR, k: .5, paint: Math.floor(r() * 3) }); g.busy[l] = b + 2 * CAR + 80; }
+      end = b + 4 + 2 * CAR;
+      hurdle(g, p, b + 12, v, small());
+    } else if (pick === 'pair') {
+      const mid = dayAt(g.cursor) > 3 && r() < .6, last = b + 6 + step * (mid ? 2 : 1);
+      put(g, 'magpie', p, b + 6, { k: .6 }); put(g, 'magpie', p, last, { k: .6 });
+      if (mid) hurdle(g, p, b + 6 + step, v, 'low');
+      for (const l of others) for (const s of [b + 6, last]) if (free(g, l, s) && r() < .75) put(g, r() < .6 ? 'block' : small(), l, s);
+      end = last + 4;
     } else {
       put(g, 'magpie', p, b + 6, { k: .6 });
       coins(g, p, b - 6, b + 14, .45);
@@ -168,7 +204,7 @@
     const rolling = g.roll > 0;
     for (const k of ['roll', 'jumpBuf', 'wobble', 'grace', 'magnet']) g[k] = Math.max(0, g[k] - dt);
     if (g.coffee > 0 && (g.coffee -= dt) <= 0) {
-      g.coffee = 0; g.snacks++; g.score += 250; g.events.push({ t: 'snack', n: g.snacks });
+      g.coffee = 0; g.score += 250; g.events.push({ t: 'perk' });
     }
     g.v = baseSpeed(g.dist) * (g.coffee > 0 ? 1.22 : 1);
     const before = g.dist, move = g.v * dt;
@@ -250,6 +286,8 @@
     const n = Math.floor((g.dist + 30) / LEG);
     if (n > Math.floor((before + 30) / LEG)) {
       g.stations++; g.score += 200; g.events.push({ t: 'station', name: stationName(g.line, n) });
+      if (n % 5 === 0 && n <= 25) { g.snacks++; g.score += 500; g.events.push({ t: 'day', n: n / 5, item: LUNCH[n / 5 - 1] }); }
+      if (n === 25) { g.won = true; g.score += 2500; g.events.push({ t: 'win' }); }
     }
     g.items = g.items.filter(it => at(g, it) + it.len > g.dist - 14 && !(it.hit && (it.kind === 'coin' || it.kind === 'power')));
     while (g.plan.length > 1 && g.plan[1].s <= g.dist) g.plan.shift();
@@ -270,7 +308,7 @@
     }
   }
 
-  const api = { SWOOP, LANE, ROOF, RAMP, CAR, LEG, CHUNK, LINES, laneX, baseSpeed, stop, stationName, create, input, step, at, bot };
+  const api = { DAY, DAYS, LUNCH, dayAt, SWOOP, LANE, ROOF, RAMP, CAR, LEG, CHUNK, LINES, laneX, baseSpeed, stop, stationName, create, input, step, at, bot };
   root.Rules = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

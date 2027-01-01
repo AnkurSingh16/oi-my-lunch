@@ -45,6 +45,7 @@ const Sound = (() => {
     jump(t) { note(280, t, .18, 'sine', .3, 620); }, roll(t) { noise(t, .22, 900, .5); }, switch(t) { noise(t, .08, 2200, .3); }, land(t) { note(120, t, .08, 'sine', .35, 60); },
     stumble(t) { note(180, t, .25, 'sawtooth', .25, 70); noise(t, .2, 500, .6); }, shield(t) { note(500, t, .35, 'triangle', .3, 160); },
     power(t) { [67, 71, 74, 79].forEach((n, i) => note(hz(n), t + i * .06, .18, 'square', .13)); },
+    day(t) { fx.snack(t); }, perk(t) { fx.snack(t); }, win(t) { [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => note(hz(n), t + .35 + i * .1, .4, 'triangle', .3)); },
     snack(t) { [72, 76, 79, 84].forEach((n, i) => note(hz(n), t + i * .08, .25, 'triangle', .3)); },
     station(t) { [76, 72, 79].forEach((n, i) => note(hz(n), t + i * .16, .5, 'sine', .28)); },
     horn(t) { [311, 370, 466].forEach(f => note(f, t, .55, 'sawtooth', .07)); }, squawk(t) { for (let i = 0; i < 3; i++) note(1500 - i * 200, t + i * .09, .08, 'square', .14, 900); },

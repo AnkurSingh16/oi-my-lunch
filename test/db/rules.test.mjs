@@ -42,6 +42,10 @@ test('saved progress is private to its owner', async () => {
   for (const db of [bob, anon]) { await no(getDoc(doc(db, 'players/ann'))); await no(setDoc(doc(db, 'players/ann'), prog())); await no(deleteDoc(doc(db, 'players/ann'))); }
   await no(getDocs(query(collection(ann, 'players'), limit(1)))); await yes(deleteDoc(doc(ann, 'players/ann')));
 });
+test('win badges can be saved, for real lines only', async () => {
+  const p = prog().progress; await yes(setDoc(doc(ann, 'players/ann'), prog({ progress: { ...p, won: { harbour: 1 } } })));
+  for (const won of [{ nowhere: 1 }, 'yes', { harbour: 1, note: 'x' }]) await no(setDoc(doc(ann, 'players/ann'), prog({ progress: { ...p, won } })));
+});
 test('progress cannot carry other data, and nothing else is writable', async () => {
   await no(setDoc(doc(ann, 'players/ann'), prog({ email: 'a@example.com' }))); await no(setDoc(doc(ann, 'players/ann'), prog({ progress: { best: {}, note: 'x' } })));
   await no(setDoc(doc(ann, 'other/ann'), { a: 1 }));

@@ -113,7 +113,7 @@
   let g = R.create(7, 0), mode = 'title', clock = 0, phase = 0, deadFor = 0, shake = 0, gap = 15, birdX = 0, birdY = 4, honked = new Set();
   // ---------- Saved progress (this device only) ----------
   const old = store.get('best') || 0;             // from the first prototype
-  const blank = () => ({ v: 1, best: {}, runs: 0, metres: 0, stations: 0, coins: 0, snacks: 0, line: 0 });
+  const blank = () => ({ v: 1, best: {}, runs: 0, metres: 0, stations: 0, coins: 0, snacks: 0, line: 0, won: {} });
   const P = Object.assign(blank(), old ? { best: { harbour: old } } : {}, store.get('progress'));
   const save = () => store.set('progress', P), num = n => Math.floor(n).toLocaleString('en-AU');
   const isOpen = i => P.stations >= R.LINES[i].opens;
@@ -125,7 +125,7 @@
     pickNow = (i + R.LINES.length) % R.LINES.length; clear(); g = R.create(7, pickNow); build();
     const l = R.LINES[pickNow], ok = isOpen(pickNow), best = P.best[l.id], left = l.opens - P.stations;
     text('lineName', l.name); text('lineEnds', l.stops[0] + ' to ' + l.stops[5]);
-    text('lineBest', ok ? best ? 'Your best: ' + num(best) : 'No runs yet' : `Reach ${left} more station${left === 1 ? '' : 's'} to open`);
+    text('lineBest', ok ? best ? (P.won[l.id] ? '★ Week won. Best: ' : 'Your best: ') + num(best) : 'No runs yet' : `Reach ${left} more station${left === 1 ? '' : 's'} to open`);
     $('go').disabled = !ok; text('go', ok ? 'Chase that ibis' : 'Not open yet');
     if (ok) { P.line = pickNow; save(); }
   }
@@ -133,32 +133,49 @@
   function home() { mode = 'title'; me.root.rotation.set(0, 0, 0); deadFor = 0; pick(pickNow); show('title'); }
 
   const lessons = store.get('lessons') || { up: 0, down: 0, side: 0 };
-  const show = (...ids) => ['hud', 'title', 'paused', 'over', 'board'].forEach(i => { $(i).hidden = !ids.includes(i); });
+  const show = (...ids) => ['hud', 'title', 'paused', 'over', 'board', 'won'].forEach(i => { $(i).hidden = !ids.includes(i); });
   const text = (id, v) => { v = String(v); if ($(id).textContent !== v) $(id).textContent = v; };
   function clear() { for (const o of things.values()) drop(o); things.clear(); for (const o of chunks.values()) drop(o); chunks.clear(); honked.clear(); }
   function start() {
     Sound.on(); Sound.play(); clear(); g = R.create((Math.random() * 1e9) | 0, pickNow); mode = 'play'; deadFor = 0; shake = 0; gap = 9; hintNow = null; $('hint').hidden = true;
-    me.root.rotation.set(0, 0, 0); show('hud'); toast('Oi! My lunch!');
+    me.root.rotation.set(0, 0, 0); show('hud'); toast('Oi! My lunch!'); wasBest = P.best[R.LINES[pickNow].id] || 0; winFor = caught = 0; soon = { at: clock + 1.7, t: dayLine(0) };
   }
+  // The day's name, then what is new about it.
+  let soon = null, winFor = 0, caught = 0, wasBest = 0;
+  const dayLine = d => d < 5 ? R.DAYS[d].name + ': ' + R.DAYS[d].tip : 'Overtime: how far can you go?';
+  // Bank the score as it stands, so closing the page mid-run never loses it.
+  function bank() { const l = R.LINES[g.line], s = Math.floor(g.score); if (s > (P.best[l.id] || 0)) { P.best[l.id] = s; save(); } }
+  addEventListener('pagehide', () => { if (mode === 'play' || mode === 'paused' || mode === 'won') bank(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'play' || mode === 'paused')) bank(); });
+  function win() {
+    const l = R.LINES[g.line]; mode = 'won'; Sound.stop(); P.won[l.id] = 1; save(); bank();
+    text('wonText', `Five days, one whole lunch. The ${l.name} is yours, with ${num(g.score)} points so far.`);
+    $('lunch').replaceChildren(...R.LUNCH.map(n => { const i = document.createElement('li'); i.textContent = n; return i; })); show('won');
+  }
+  $('overtime').onclick = () => { mode = 'play'; Sound.on(); Sound.play(); show('hud'); toast(dayLine(5)); };
+  const stopRun = why => { g.over = why; finish(); };
+  $('wonEnd').onclick = () => stopRun('won'); $('endRun').onclick = () => stopRun('stopped');
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   function pause() { if (mode !== 'play') return; mode = 'paused'; Sound.stop(); show('hud', 'paused'); }
   function resume() { if (mode !== 'paused') return; mode = 'play'; Sound.on(); Sound.play(); show('hud'); }
   function finish() {
     mode = 'over';
-    const l = R.LINES[g.line], s = Math.floor(g.score), was = P.best[l.id] || 0, rec = s > was, shut = R.LINES.filter((_, i) => !isOpen(i));
-    if (rec) P.best[l.id] = s;
-    P.runs++; P.metres += Math.floor(g.dist); P.stations += g.stations; P.coins += g.coins; P.snacks += g.snacks; save(); Board.afterRun();
+    const l = R.LINES[g.line], s = Math.floor(g.score), was = wasBest, rec = s > was, shut = R.LINES.filter((_, i) => !isOpen(i));
+    if (s > (P.best[l.id] || 0)) P.best[l.id] = s;
+    P.runs++; P.metres += Math.floor(g.dist); P.stations += g.stations; P.coins += g.coins; P.snacks += g.snacks; save(); Board.afterRun(rec);
     const opened = shut.filter(x => P.stations >= x.opens).map(x => x.name);
     shareUp(l, s);
-    const why = { train: ['Train wins', 'Trains can’t swerve. You can.'], block: ['Track work', 'That sandstone has been there since Tuesday.'], escaped: ['Lunch is gone', g.trip === 'magpie' ? 'A magpie swooped you. Swipe down to slide under it.' : 'Two stumbles in a row and the ibis got away.'] }[g.over];
-    text('why', why[0]); text('whyText', why[1]); text('final', num(s)); text('record', opened.length ? opened.join(' and ') + ' is now open!' : l.name + (rec ? ': new best!' : ': your best is ' + num(was)));
-    text('fCoins', g.coins); text('fStations', g.stations); text('fSnacks', g.snacks); show('over');
+    const why = { train: ['Train wins', 'Trains can’t swerve. You can.'], block: ['Track work', 'That sandstone has been there since Tuesday.'], escaped: ['Lunch is gone', g.trip === 'magpie' ? 'A magpie swooped you. Swipe down to slide under it.' : 'Two stumbles in a row and the ibis got away.'],
+      won: ['Week won', 'Full lunch, no regrets. Same time Monday?'], stopped: ['Home early', 'The ibis says thanks.'] }[g.over];
+    const d = R.dayAt(g.dist), far = g.over === 'won' ? '' : g.won ? ' You won the week and ran overtime.' : d ? ` You made it to ${R.DAYS[d].name}.` : '';
+    text('why', why[0]); text('whyText', why[1] + far); text('final', num(s)); text('record', opened.length ? opened.join(' and ') + ' is now open!' : l.name + (rec ? ': new best!' : ': your best is ' + num(was)));
+    text('fCoins', g.coins); text('fStations', g.stations); text('fSnacks', g.snacks + ' of 5'); show('over');
   }
   // ---------- Sharing: the player's own device or GitHub account does the posting ----------
   let shareText = '';
   function shareUp(l, s) {
     const cfg = window.GAME_CONFIG || {};
-    shareText = `I scored ${num(s)} on the ${l.name} in Oi! My Lunch, reached ${g.stations} station${g.stations === 1 ? '' : 's'}, and the ibis still has my lunch.` + (cfg.url ? ' ' + cfg.url : '');
+    shareText = `I scored ${num(s)} on the ${l.name} in Oi! My Lunch, ${g.won ? 'won the whole week and got all my lunch back!' : `made it to ${R.DAYS[R.dayAt(g.dist)].name}, and the ibis still has ${g.snacks ? 'some of ' : ''}my lunch.`}` + (cfg.url ? ' ' + cfg.url : '');
     text('share', 'Share'); $('github').hidden = !cfg.repo;
     if (cfg.repo) $('github').href = `https://github.com/${cfg.repo}/discussions/new?category=show-and-tell&title=${encodeURIComponent(`${num(s)} on the ${l.name}`)}&body=${encodeURIComponent(shareText + '\n\n**How was it?** Tell us what you liked and what felt off.\n')}`;
   }
@@ -218,8 +235,10 @@
       if (e.t === 'stumble') { shake = .35; burst(g.x, g.y + .8, -.4, [C.white, C.coral, C.gold], 14, 6); toast('Careful! The ibis is pulling away'); }
       if (e.t === 'shield') { shake = .25; burst(g.x, g.y + 1, 0, [0x52f0e4, C.white], 20, 7); toast('Umbrella saved you'); }
       if (e.t === 'power') toast({ coffee: 'Flat white! Double points', magnet: 'Coin magnet', shield: 'Umbrella up' }[e.type]);
-      if (e.t === 'snack') toast(['Sausage roll', 'Lamington', 'Meat pie', 'Finger bun', 'Dim sim'][(e.n - 1) % 5] + ' recovered! +250');
+      if (e.t === 'perk') toast('Flat white finished! +250');
       if (e.t === 'station') toast(e.name + ' +200');
+      if (e.t === 'day') { caught = 1.6; burst(g.x, g.y + 2, -2, [C.gold, C.coral, C.white, C.violet], 40, 9); toast(`${e.item} back! ${e.n} of 5`); if (e.n < 5) soon = { at: clock + 1.7, t: dayLine(e.n) }; }
+      if (e.t === 'win') winFor = 1.3;
       if (e.t === 'over') { shake = .6; Sound.stop(); burst(g.x, g.y + .9, -.3, [C.gold, C.coral, C.white, C.violet], 30, 8); $('hint').hidden = true; }
     }
     g.events.length = 0;
@@ -306,7 +325,7 @@
     bubble.visible = g.shield; bubble.position.set(g.x, g.y + .95, 0); bubble.scale.setScalar(1 + Math.sin(clock * 5) * .03);
 
     // ibis: closer on a flat white, further after a stumble
-    gap = ease(gap, g.over ? 60 : g.coffee > 0 ? 6.5 : g.wobble > 0 ? 22 : 13, g.over ? 1.2 : 1.8, dt);
+    gap = ease(gap, g.over ? 60 : caught > 0 ? 3.5 : g.coffee > 0 ? 6.5 : g.wobble > 0 ? 22 : 13, g.over ? 1.2 : 1.8, dt);
     birdX = ease(birdX, g.x * .8 + (veer || Math.sin(clock * 1.1) * 1.1), veer ? 5 : 2.2, dt);   // the ibis gets out of a magpie's way, so you can see it
     birdY = ease(birdY, g.ground * .75 + 3.5 + Math.sin(clock * 2.3) * .35 + (g.over ? 6 : 0), 2.5, dt);
     bird.root.position.set(birdX, birdY, -gap); const fl = Math.sin(clock * 11); bird.wl.rotation.z = -.15 - fl * .75; bird.wr.rotation.z = .15 + fl * .75;
@@ -327,7 +346,7 @@
 
   function hud() {
     text('score', Math.floor(g.score).toLocaleString('en-AU')); text('coins', g.coins);
-    const n = Math.floor((g.dist + 30) / R.LEG); text('next', R.stationName(g.line, n + 1)); $('prog').style.transform = `scaleX(${((g.dist + 30) % R.LEG) / R.LEG})`;
+    const n = Math.floor((g.dist + 30) / R.LEG), d = R.dayAt(g.dist); text('day', (d < 5 ? R.DAYS[d].name : 'Overtime') + ', next stop'); text('next', R.stationName(g.line, n + 1)); $('prog').style.transform = `scaleX(${((g.dist + 30) % R.LEG) / R.LEG})`;
     const p = []; if (g.wobble > 0) p.push('<span class="warn">Don’t trip again</span>'); if (g.coffee > 0) p.push(`<span>Flat white ${Math.ceil(g.coffee)}</span>`); if (g.magnet > 0) p.push(`<span>Magnet ${Math.ceil(g.magnet)}</span>`); if (g.shield) p.push('<span>Umbrella</span>');
     const h = p.join(''); if (h !== hud.last) $('powers').innerHTML = hud.last = h;
   }
@@ -335,11 +354,13 @@
   let last = performance.now(), slow = 0, frames = 0, tried = 0, tune = 0; const full = ratio;
   function frame(t) {
     requestAnimationFrame(frame);
-    const raw = (t - last) / 1000; last = t; if (mode === 'paused' || mode === 'board') return;
+    const raw = (t - last) / 1000; last = t; if (mode === 'paused' || mode === 'board' || mode === 'won') return;
     const dt = Math.min(.05, Math.max(0, raw)); clock += dt;
     if (mode === 'title') { R.bot(g); if (g.over) { clear(); g = R.create(7, pickNow); } }
     for (let left = dt; left > 1e-5; left -= 1 / 60) R.step(g, Math.min(left, 1 / 60));
     if (window.__auto && mode === 'play') R.bot(g);
+    caught = Math.max(0, caught - dt); if (soon && clock >= soon.at) { if (mode === 'play' && !g.over) toast(soon.t); soon = null; }
+    if (mode === 'play' && winFor > 0 && !g.over && (winFor -= dt) <= 0) { winFor = 0; hear(); draw(dt); hud(); return win(); }
     if (mode === 'play') { hints(); hud(); if (g.over && (deadFor += dt) > 1.1) finish(); }
     hear(); draw(dt);
     // drop resolution if the phone can't keep up; undo it if that didn't help (a 30 fps cap)
@@ -361,6 +382,6 @@
     close() { if (from === 'title') home(); else { mode = from; show('over'); } },
   });
   drop(take('portal', M.portal)); for (const k of ['coffee', 'magnet', 'shield']) drop(modelFor({ kind: 'power', type: k }));
-  const debug = window.__game = { get g() { return g; }, set dist(d) { g.dist = d; g.items = []; g.cursor = d + 40; g.busy = [0, 0, 0]; g.plan = [{ s: d, lane: g.lane }]; g.safe = g.lane; }, info: gl.info, pick, P, get ratio() { return ratio; } };
+  const debug = window.__game = { get g() { return g; }, set dist(d) { g.dist = d; g.stations = Math.floor((d + 30) / R.LEG); g.snacks = Math.min(5, Math.floor(g.stations / 5)); g.items = []; g.cursor = d + 40; g.busy = [0, 0, 0]; g.plan = [{ s: d, lane: g.lane }]; g.safe = g.lane; }, info: gl.info, pick, P, get ratio() { return ratio; } };
   $('load').hidden = true; home(); requestAnimationFrame(frame);
 })();

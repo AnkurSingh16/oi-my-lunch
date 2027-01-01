@@ -30,6 +30,7 @@ button:disabled{background:#8d80bd;color:var(--ink);box-shadow:none;cursor:defau
 #rows{list-style:none;margin:0;padding:0;height:270px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;border-radius:12px;background:#fff8ea;text-align:left}
 #rows li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:7px 12px;font-size:19px;font-variant-numeric:tabular-nums}#rows li+li{border-top:1px solid #ecdcb8}#rows span:last-child{font-weight:900}#rows .me{background:var(--gold)}
 #google,#githubIn{display:flex;align-items:center;justify-content:center;gap:7px;font-size:17px!important}#google{background:#fff!important;color:#1f1f1f!important;border:1px solid #747775}#githubIn{background:#1f2328!important;color:#fff!important}#google svg,#githubIn svg{width:18px;height:18px;flex:none}
+#lunch{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#lunch li{background:var(--gold);border-radius:10px;padding:6px 12px;font-weight:900;font-size:20px}#posted{font-weight:800;color:var(--violet)}
 .small button{font-size:16px!important}.card a{pointer-events:auto}
 .two{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.two button{font-size:18px;min-height:48px;padding:0 6px;background:var(--violet);color:var(--cream);box-shadow:none}
 #github{color:var(--violet);font-size:18px;padding:8px}
@@ -68,7 +69,7 @@ button:disabled{background:#8d80bd;color:var(--ink);box-shadow:none;cursor:defau
 <canvas id="view" aria-label="Oi! My Lunch game view"></canvas>
 <div class="ui" id="hud" hidden>
   <div class="row">
-    <div class="next"><small>Next stop</small><b id="next">Redfern</b><div class="bar"><i id="prog"></i></div></div>
+    <div class="next"><small id="day">Next stop</small><b id="next">Redfern</b><div class="bar"><i id="prog"></i></div></div>
     <div class="nums"><div id="score">0</div><div id="coins">0</div></div>
   </div>
   <div class="row"><div id="powers"></div><div class="icons">
@@ -90,13 +91,17 @@ button:disabled{background:#8d80bd;color:var(--ink);box-shadow:none;cursor:defau
     <div class="start"><button id="go">Chase that ibis</button><button id="boardTitle" aria-label="Leaderboard" hidden><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v1a4 4 0 0 0 4 4M17 6h4v1a4 4 0 0 1-4 4M12 15v4M8 20h8"/></svg></button></div>
   </div>
 </div>
-<div class="ui card" id="paused" hidden><div><h2>Paused</h2><p>The ibis is waiting. Smugly.</p><button id="resume">Keep running</button></div></div>
+<div class="ui card" id="paused" hidden><div><h2>Paused</h2><p>The ibis is waiting. Smugly.</p><button id="resume">Keep running</button><div class="two"><button id="endRun">End run and save score</button></div></div></div>
 <div class="ui card" id="over" hidden><div>
-  <h2 id="why"></h2><p id="whyText"></p><div id="final">0</div><p id="record"></p>
-  <dl><div><dt>Coins</dt><dd id="fCoins">0</dd></div><div><dt>Stations</dt><dd id="fStations">0</dd></div><div><dt>Snacks back</dt><dd id="fSnacks">0</dd></div></dl>
+  <h2 id="why"></h2><p id="whyText"></p><div id="final">0</div><p id="record"></p><p id="posted" role="status" hidden></p>
+  <dl><div><dt>Coins</dt><dd id="fCoins">0</dd></div><div><dt>Stations</dt><dd id="fStations">0</dd></div><div><dt>Lunch back</dt><dd id="fSnacks">0</dd></div></dl>
   <button id="again">Run again</button>
   <div class="two"><button id="boardOver" aria-label="Leaderboard scores" hidden>Scores</button><button id="share">Share</button><button id="home">Change line</button></div>
   <a id="github" target="_blank" rel="noopener" hidden>Post your score and thoughts on GitHub</a></div></div>
+<div class="ui card" id="won" role="dialog" aria-label="You won" hidden><div>
+  <h2>You won!</h2><p id="wonText"></p><ul id="lunch"></ul>
+  <button id="overtime">Run overtime</button><p>Overtime gets harder until you crash. Your score keeps counting.</p>
+  <div class="two"><button id="wonEnd">Finish and save score</button></div></div></div>
 <div class="ui card" id="board" role="dialog" aria-label="Leaderboard" hidden><div>
   <h2>Leaderboard</h2>
   <div class="line"><button id="boardPrev" aria-label="Previous line"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="boardLine"></b><button id="boardNext" aria-label="Next line"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>

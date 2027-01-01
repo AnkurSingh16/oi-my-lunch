@@ -13,12 +13,12 @@ const Cloud = (() => {
 
   // Take the higher of each number, so syncing twice never counts a run twice.
   function merge(a, b) {
-    const out = { v: 1, best: {}, line: (a && a.line) || 0 };
+    const out = { v: 1, best: {}, won: {}, line: (a && a.line) || 0 };
     for (const k of TOTALS) out[k] = Math.max((a && a[k]) | 0, (b && b[k]) | 0);
-    for (const l of LINES) { const n = Math.min(MAX, Math.max((a && a.best && a.best[l]) | 0, (b && b.best && b.best[l]) | 0)); if (n > 0) out.best[l] = n; }
+    for (const l of LINES) { const n = Math.min(MAX, Math.max((a && a.best && a.best[l]) | 0, (b && b.best && b.best[l]) | 0)); if (n > 0) out.best[l] = n; if ((a && a.won && a.won[l]) || (b && b.won && b.won[l])) out.won[l] = 1; }
     return out;
   }
-  const same = (a, b) => !!b && TOTALS.every(k => a[k] === b[k]) && LINES.every(l => a.best[l] === b.best[l]);
+  const same = (a, b) => !!b && TOTALS.every(k => a[k] === b[k]) && LINES.every(l => a.best[l] === b.best[l] && !!a.won[l] === !!(b.won && b.won[l]));
 
   let A, S, auth, db, loading, name = '', saved = null;
   function load() {
@@ -35,10 +35,14 @@ const Cloud = (() => {
   const forget = lines => lines.forEach(l => { try { localStorage.removeItem('oimylunch.top.' + l); } catch {} });
 
   function write(progress, lines) {
-    const b = S.writeBatch(db), at = S.serverTimestamp();
-    b.set(mine(), { name, progress, at });
-    for (const l of lines) b.set(row(l), { name, score: progress.best[l], at });
-    return b.commit().then(() => { saved = progress; forget(lines); });
+    const { won, ...plain } = progress, send = p => {
+      const b = S.writeBatch(db), at = S.serverTimestamp(); b.set(mine(), { name, progress: p, at });
+      for (const l of lines) b.set(row(l), { name, score: progress.best[l], at });
+      return b.commit();
+    };
+    // Win badges need the newer database rules. If they are not in place yet, the score still has to get through.
+    const sent = won && Object.keys(won).length ? send(progress).catch(e => { if (e.code !== 'permission-denied') throw e; return send(plain); }) : send(plain);
+    return sent.then(() => { saved = progress; forget(lines); });
   }
   // Saves this device's progress and posts any new bests. `replace` means the device held someone else's.
   async function sync(P) {

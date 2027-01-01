@@ -4,8 +4,8 @@ const R = require('../game/js/rules.js');
 module.exports = (from, to) => test(`tracks ${from}-${to} can be survived without a stumble`, () => {
   const bad = [];
   for (let seed = from; seed <= to; seed++) {
-    const g = R.create(seed); let trips = 0;
-    while (!g.over && g.dist < 6000) {
+    const from = seed % 2 ? 0 : 9500, g = R.create(seed, seed % 4, from); let trips = 0;   // half play the week, half play Friday into deep overtime
+    while (!g.over && g.dist < from + 10500) {
       R.bot(g); R.step(g, 1 / 60);
       for (const e of g.events) if (e.t === 'stumble' || e.t === 'shield') trips++;
       g.events.length = 0;
