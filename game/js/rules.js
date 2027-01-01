@@ -1,7 +1,7 @@
 // Game rules only: no graphics, so test/rules.test.js can play it at full speed.
 (function (root) {
   const LANE = 3, ROOF = 3.7, RAMP = 8, CAR = 18, G = 25, JUMP = 9.8;
-  const LEG = 400, CHUNK = 40, SWITCH = 17;
+  const LEG = 400, CHUNK = 40, SWITCH = 17, SWOOP = 1.7;   // SWOOP: seconds of magpie warning
   // Six stops per line, in real order (some stations are skipped). legs = scenery between stops.
   // under = underground stops. opens = stations you must have reached, all runs added up.
   const LINES = [
@@ -11,7 +11,7 @@
     { id: 'mountain', name: 'Mountain run', opens: 15, stops: ['Penrith', 'Emu Plains', 'Springwood', 'Wentworth Falls', 'Leura', 'Katoomba'], legs: ['river', 'bush', 'cliffs', 'bush', 'cliffs'], under: [], look: 'bush' },
   ];
   const laneX = l => (l - 1) * LANE;
-  const baseSpeed = d => Math.min(29, 13 + d * 0.0042);
+  const baseSpeed = d => Math.min(29, Math.max(16.5 + d * 0.00275, 13 + d * 0.0042));
   // Every line runs to its last stop and back, forever.
   const stop = n => { const m = n % 10; return m > 5 ? 10 - m : m; };
   const stationName = (line, n) => LINES[line].stops[stop(n)];
@@ -50,6 +50,7 @@
   }
   function hurdle(g, lane, s, v, kind) {
     put(g, kind, lane, s);
+    if (kind === 'high') g.boom = true;
     if (kind === 'low') {           // coins trace the jump
       const T = 2 * JUMP / G, reach = v * T;
       for (let i = 0; i < 5; i++) {
@@ -76,14 +77,17 @@
       g.nextPower = g.cursor + 210 + r() * 120;
     }
 
-    const pick = n < 1 ? 'hurdles' : n < 2 ? 'corridor' : n < 3 ? 'ramp'
+    let pick = n < 1 ? 'hurdles' : n < 2 ? 'corridor' : n < 3 ? 'ramp'
       : ['corridor', 'corridor', 'ramp', 'hurdles', 'oncoming', 'oncoming', 'magpie'][Math.floor(r() * 7)];
+
+    // A boom teaches the slide before any magpie asks for it.
+    const teach = pick === 'magpie' && !g.boom; if (teach) pick = 'hurdles';
 
     if (pick === 'hurdles') {
       const rows = n < 1 ? 1 : 2 + Math.floor(r() * 2);
       for (let i = 0; i < rows; i++) {
         const s = b + i * step;
-        hurdle(g, p, s, v, n < 1 ? 'low' : small());
+        hurdle(g, p, s, v, n < 1 ? 'low' : teach && !i ? 'high' : small());
         for (const l of others) if (free(g, l, s) && r() < .55 + hard * .35) put(g, r() < .45 ? 'block' : small(), l, s);
         end = s + 4;
       }
@@ -155,12 +159,13 @@
     if (g.grace > 0) return;
     g.grace = .7;
     if (g.shield) { g.shield = false; g.events.push({ t: 'shield' }); return; }
-    g.events.push({ t: 'stumble', why });
+    g.events.push({ t: 'stumble', why }); g.trip = why;
     if (g.wobble > 0) end(g, 'escaped'); else g.wobble = 7;
   }
 
   function step(g, dt) {
     if (g.over) return;
+    const rolling = g.roll > 0;
     for (const k of ['roll', 'jumpBuf', 'wobble', 'grace', 'magnet']) g[k] = Math.max(0, g[k] - dt);
     if (g.coffee > 0 && (g.coffee -= dt) <= 0) {
       g.coffee = 0; g.snacks++; g.score += 250; g.events.push({ t: 'snack', n: g.snacks });
@@ -169,6 +174,9 @@
     const before = g.dist, move = g.v * dt;
     g.dist += move;
     g.score += move * (g.coffee > 0 ? 2 : 1);
+
+    // Slid early for a magpie? Stay down until it has gone over.
+    if (rolling && g.roll < .1 && g.items.some(it => it.kind === 'magpie' && !it.hit && it.lane === g.lane && it.s > g.dist - .8 && it.s - g.dist < g.v * SWOOP)) g.roll = .1;
 
     const tx = laneX(g.lane), dx = tx - g.x;
     g.x = Math.abs(dx) <= SWITCH * dt ? tx : g.x + Math.sign(dx) * SWITCH * dt;
@@ -262,7 +270,7 @@
     }
   }
 
-  const api = { LANE, ROOF, RAMP, CAR, LEG, CHUNK, LINES, laneX, baseSpeed, stop, stationName, create, input, step, at, bot };
+  const api = { SWOOP, LANE, ROOF, RAMP, CAR, LEG, CHUNK, LINES, laneX, baseSpeed, stop, stationName, create, input, step, at, bot };
   root.Rules = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

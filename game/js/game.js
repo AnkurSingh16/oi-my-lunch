@@ -94,6 +94,10 @@
   }
   const coinMat = M.curved(new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a4a00 }));
   const coinMesh = new T.InstancedMesh(M.coinGeo(), coinMat, 220); coinMesh.frustumCulled = false; scene.add(coinMesh);
+  const rings = [0, 1, 2].map(() => {
+    const q = new T.Group(), flat = (geo, color, opacity) => { const m = new T.Mesh(geo, M.curved(new T.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false }))); m.rotation.x = -Math.PI / 2; q.add(m); };
+    flat(new T.CircleGeometry(1.05, 28), C.coral, .7); flat(new T.RingGeometry(1.05, 1.35, 28), C.white, .95); q.visible = false; scene.add(q); return q;
+  });
   const bits = [], bitMesh = new T.InstancedMesh(new T.BoxGeometry(.13, .13, .13), M.curved(new T.MeshBasicMaterial()), 90); bitMesh.frustumCulled = false; scene.add(bitMesh);
   for (let i = 0; i < 90; i++) bitMesh.setColorAt(i, new T.Color(1, 1, 1));
   function burst(x, y, z, cols, n, pow = 4) {
@@ -146,7 +150,7 @@
     P.runs++; P.metres += Math.floor(g.dist); P.stations += g.stations; P.coins += g.coins; P.snacks += g.snacks; save(); Board.afterRun();
     const opened = shut.filter(x => P.stations >= x.opens).map(x => x.name);
     shareUp(l, s);
-    const why = { train: ['Train wins', 'Trains can’t swerve. You can.'], block: ['Track work', 'That sandstone has been there since Tuesday.'], escaped: ['Lunch is gone', 'Two stumbles in a row and the ibis got away.'] }[g.over];
+    const why = { train: ['Train wins', 'Trains can’t swerve. You can.'], block: ['Track work', 'That sandstone has been there since Tuesday.'], escaped: ['Lunch is gone', g.trip === 'magpie' ? 'A magpie swooped you. Swipe down to slide under it.' : 'Two stumbles in a row and the ibis got away.'] }[g.over];
     text('why', why[0]); text('whyText', why[1]); text('final', num(s)); text('record', opened.length ? opened.join(' and ') + ' is now open!' : l.name + (rec ? ': new best!' : ': your best is ' + num(was)));
     text('fCoins', g.coins); text('fStations', g.stations); text('fSnacks', g.snacks); show('over');
   }
@@ -194,15 +198,16 @@
     let need = null;
     for (const it of g.items) {
       if (it.hit || it.lane !== g.lane || it.ramp) continue;
-      const t = (it.s - g.dist) / g.v; if (t < .12 || t > 1.5) continue;
-      need = it.kind === 'low' ? 'up' : it.kind === 'high' || it.kind === 'magpie' ? 'down' : (it.kind === 'train' || it.kind === 'block') && g.y < 2 ? 'side' : null;
+      // Up and down show only once it is time to move: any sooner and a quick reaction lands too early.
+      const t = (it.s - g.dist) / g.v; if (t < .12 || t > (it.kind === 'magpie' ? R.SWOOP : it.kind === 'low' || it.kind === 'high' ? 1 : 1.5)) continue;
+      need = it.kind === 'low' ? 'up' : it.kind === 'high' ? 'down' : it.kind === 'magpie' ? (g.roll > 0 ? null : 'bird') : (it.kind === 'train' || it.kind === 'block') && g.y < 2 ? 'side' : null;
       if (need) break;
     }
     if (need === hintNow) return;
-    if (hintNow) { lessons[hintNow]++; store.set('lessons', lessons); }
-    hintNow = need && lessons[need] < 3 ? need : null;
+    if (hintNow && hintNow !== 'bird' && !(g.grace > 0)) { lessons[hintNow]++; store.set('lessons', lessons); }   // a stumble is not a lesson learned
+    hintNow = need === 'bird' || need && lessons[need] < 3 ? need : null;
     $('hint').hidden = !hintNow;
-    if (hintNow) $('hint').firstElementChild.textContent = { up: 'Swipe up to jump', down: 'Swipe down to slide', side: 'Swipe across to switch track' }[hintNow];
+    if (hintNow) $('hint').firstElementChild.textContent = { up: 'Swipe up to jump', down: 'Swipe down to slide', bird: 'Magpie! Swipe down to slide', side: 'Swipe across to switch track' }[hintNow];
   }
 
   function hear() {
@@ -244,7 +249,7 @@
     M.bend.value.x = Math.sin(g.dist / 190) * .00045;
 
     // items
-    const seen = new Set(); let nc = 0;
+    const seen = new Set(); let nc = 0, nr = 0, veer = 0;
     for (const it of g.items) {
       const z = g.dist - R.at(g, it);
       if (it.kind === 'coin') {
@@ -258,13 +263,16 @@
       o.position.set(it.x, 0, z);
       if (it.kind === 'power') { o.position.y = 1.15 + Math.sin(clock * 3) * .12; o.rotation.y = clock * 2.2; o.scale.setScalar(1.15); }
       if (it.kind === 'magpie') {
-        const far = Math.max(0, -z - 6), f = Math.sin(clock * 16) * .6; o.position.y = 1.65 + Math.min(4.5, far * .11); o.position.x = it.x + Math.sin(far * .12) * 1.6;
-        o.userData.wl.rotation.z = -f; o.userData.wr.rotation.z = f; o.rotation.x = Math.min(.45, far * .02); o.scale.setScalar(1.25);
+        // Circles while far away, then lines up with its track well before it arrives. The ring marks where it will pass.
+        const far = Math.max(0, -z - 6), f = Math.sin(clock * 16) * .6; o.position.y = 1.65 + Math.min(4, Math.max(0, far - 8) * .06); o.position.x = it.x + Math.sin(far * .12) * 1.6 * Math.min(1, Math.max(0, far - 50) / 20);
+        o.userData.wl.rotation.z = -f; o.userData.wr.rotation.z = f; o.rotation.x = Math.min(.45, far * .012); o.scale.setScalar(1.5);
+        const to = it.s - g.dist; if (nr < rings.length && !it.hit && to > -1 && to < g.v * 3) { if (to > 0 && to < g.v * (R.SWOOP + .7)) veer = it.x > 1 ? -2.8 : 2.8; const q = rings[nr++]; q.visible = true; q.position.set(it.x, .27, -to); q.scale.setScalar(calm ? 1 : 1 + Math.sin(clock * 10) * .1); }
       }
       if (it.hit && it.kind !== 'magpie') { it.fall = Math.min(1.5, (it.fall || 0) + dt * 6); o.rotation.x = -it.fall; }
       if (it.k && mode === 'play' && !honked.has(it.id) && z > -75) { honked.add(it.id); Sound.sfx(it.kind === 'train' ? 'horn' : 'squawk'); }
     }
     for (const [id, o] of things) if (!seen.has(id)) { drop(o); things.delete(id); }
+    for (; nr < rings.length; nr++) rings[nr].visible = false;
     coinMesh.count = nc; coinMesh.instanceMatrix.needsUpdate = true;
     let nb = 0;
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t -= dt; if (b.t <= 0) { bits.splice(i, 1); continue; } b.vy -= 14 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
@@ -299,7 +307,8 @@
 
     // ibis: closer on a flat white, further after a stumble
     gap = ease(gap, g.over ? 60 : g.coffee > 0 ? 6.5 : g.wobble > 0 ? 22 : 13, g.over ? 1.2 : 1.8, dt);
-    birdX = ease(birdX, g.x * .8 + Math.sin(clock * 1.1) * 1.1, 2.2, dt); birdY = ease(birdY, g.ground * .75 + 3.5 + Math.sin(clock * 2.3) * .35 + (g.over ? 6 : 0), 2.5, dt);
+    birdX = ease(birdX, g.x * .8 + (veer || Math.sin(clock * 1.1) * 1.1), veer ? 5 : 2.2, dt);   // the ibis gets out of a magpie's way, so you can see it
+    birdY = ease(birdY, g.ground * .75 + 3.5 + Math.sin(clock * 2.3) * .35 + (g.over ? 6 : 0), 2.5, dt);
     bird.root.position.set(birdX, birdY, -gap); const fl = Math.sin(clock * 11); bird.wl.rotation.z = -.15 - fl * .75; bird.wr.rotation.z = .15 + fl * .75;
     bird.root.rotation.set(.05, Math.sin(clock * 1.1 + 1.6) * -.25, Math.cos(clock * 1.1) * .16); bird.root.position.y -= fl * .12; bird.bag.rotation.x = Math.sin(clock * 5) * .25;
 

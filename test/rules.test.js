@@ -26,7 +26,8 @@ test('two stumbles close together let the ibis escape', () =>
 test('jump clears a low barrier, slide clears a boom and a magpie', () => {
   for (const [kind, act] of [['low', 'up'], ['high', 'down'], ['magpie', 'down']]) {
     const g = empty({ kind, lane: 1, s: 20, k: kind === 'magpie' ? .6 : 0 });
-    run(g, 1.2); R.input(g, act); run(g, 1.5); assert.equal(g.wobble, 0, kind);
+    while (20 - g.dist > g.v * .35) R.step(g, 1 / 60);
+    R.input(g, act); run(g, 1.5); assert.equal(g.wobble, 0, kind);
   }
 });
 test('every line calls at its stations in order, there and back', () => {
@@ -38,3 +39,29 @@ test('every line calls at its stations in order, there and back', () => {
   });
 });
 test('finishing a flat white wins back a snack', () => { const g = empty({ kind: 'power', type: 'coffee', lane: 1, s: 10, y: 1 }); run(g, 9); assert.equal(g.snacks, 1); });
+test('runs start brisk, keep building, and top out where they did', () => {
+  assert.ok(R.baseSpeed(0) >= 16); assert.equal(R.baseSpeed(9000), 29);
+  for (let d = 0; d < 9000; d += 50) { assert.ok(R.baseSpeed(d + 50) >= R.baseSpeed(d)); assert.ok(R.baseSpeed(d) >= Math.min(29, 13 + d * .0042) - 1e-9); }
+});
+test('sliding at any moment of the magpie warning gets you under it', () => {
+  for (const dist of [0, 1500, 5000]) for (let early = R.SWOOP; early > .08; early -= .05) {
+    const g = empty(); g.dist = dist; g.v = R.baseSpeed(dist);
+    g.items.push({ id: 1, kind: 'magpie', lane: 1, x: 0, s: dist + g.v * 2, len: 0, k: .6, hit: false });
+    while (g.items[0].s - g.dist > g.v * early) R.step(g, 1 / 60);
+    R.input(g, 'down'); run(g, early + .3); assert.equal(g.wobble, 0, `${early.toFixed(2)}s early at ${dist} m`);
+    run(g, .7); assert.equal(g.roll, 0, 'stands up again');
+  }
+});
+test('doing nothing under a magpie still costs a stumble', () => assert.ok(run(empty({ kind: 'magpie', lane: 1, s: 20, k: .6 }), 2).wobble > 0));
+test('a boom teaches the slide before the first magpie, and magpies still turn up', () => {
+  let met = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const g = R.create(seed); let boom = false, bird = false;
+    while (!g.over && g.dist < 2500 && !bird) {
+      R.bot(g); R.step(g, 1 / 60); g.events.length = 0;
+      for (const it of g.items) if (it.lane === g.lane && Math.abs(it.s - g.dist) < .5) { if (it.kind === 'high') boom = true; if (it.kind === 'magpie') { bird = true; assert.ok(boom, 'seed ' + seed); } }
+    }
+    if (bird) met++;
+  }
+  assert.ok(met > 100, 'only ' + met);
+});

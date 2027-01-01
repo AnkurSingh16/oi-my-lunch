@@ -47,7 +47,7 @@ const Sound = (() => {
     power(t) { [67, 71, 74, 79].forEach((n, i) => note(hz(n), t + i * .06, .18, 'square', .13)); },
     snack(t) { [72, 76, 79, 84].forEach((n, i) => note(hz(n), t + i * .08, .25, 'triangle', .3)); },
     station(t) { [76, 72, 79].forEach((n, i) => note(hz(n), t + i * .16, .5, 'sine', .28)); },
-    horn(t) { [311, 370, 466].forEach(f => note(f, t, .55, 'sawtooth', .07)); }, squawk(t) { for (let i = 0; i < 3; i++) note(1500 - i * 200, t + i * .09, .08, 'square', .08, 900); },
+    horn(t) { [311, 370, 466].forEach(f => note(f, t, .55, 'sawtooth', .07)); }, squawk(t) { for (let i = 0; i < 3; i++) note(1500 - i * 200, t + i * .09, .08, 'square', .14, 900); },
     over(t) { [67, 63, 60, 55].forEach((n, i) => note(hz(n), t + i * .14, .3, 'triangle', .3)); noise(t, .3, 300, .9); },
   };
   return {
