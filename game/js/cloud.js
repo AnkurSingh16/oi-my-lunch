@@ -94,6 +94,7 @@ const Cloud = (() => {
 
   const api = {
     enabled: !!cfg, NAMES, LINES, merge, newName, load, sync, top, rename, remove, why, uid, get name() { return name; },
+    get tapNext() { return waiting && (waiting.id === 'google.com' ? 'github.com' : 'google.com'); },   // the login that will connect both
     signIn, signOut: () => A.signOut(auth).then(() => { name = ''; saved = null; }),
   };
   if (typeof module !== 'undefined') module.exports = api;
