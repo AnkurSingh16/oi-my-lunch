@@ -359,7 +359,6 @@
     const dt = Math.min(.05, Math.max(0, raw)); clock += dt;
     if (mode === 'title') { R.bot(g); if (g.over) { clear(); g = R.create(7, pickNow); } }
     for (let left = dt; left > 1e-5; left -= 1 / 60) R.step(g, Math.min(left, 1 / 60));
-    if (window.__auto && mode === 'play') R.bot(g);
     caught = Math.max(0, caught - dt); if (soon && clock >= soon.at) { if (mode === 'play' && !g.over) toast(soon.t); soon = null; }
     if (mode === 'play' && winFor > 0 && !g.over && (winFor -= dt) <= 0) { winFor = 0; hear(); draw(dt); hud(); return win(); }
     if (mode === 'play') { hints(); hud(); if (g.over && (deadFor += dt) > 1.1) finish(); }
@@ -383,6 +382,5 @@
     close() { if (from === 'title') home(); else { mode = from; show('over'); } },
   });
   drop(take('portal', M.portal)); for (const k of ['coffee', 'magnet', 'shield']) drop(modelFor({ kind: 'power', type: k }));
-  const debug = window.__game = { get g() { return g; }, set dist(d) { g.dist = d; g.stations = Math.floor((d + 30) / R.LEG); g.snacks = Math.min(5, Math.floor(g.stations / 5)); g.items = []; g.cursor = d + 40; g.busy = [0, 0, 0]; g.plan = [{ s: d, lane: g.lane }]; g.safe = g.lane; }, info: gl.info, pick, P, get ratio() { return ratio; } };
   $('load').hidden = true; home(); requestAnimationFrame(frame);
 })();

@@ -308,7 +308,7 @@
     }
   }
 
-  const api = { DAY, DAYS, LUNCH, dayAt, SWOOP, LANE, ROOF, RAMP, CAR, LEG, CHUNK, LINES, laneX, baseSpeed, stop, stationName, create, input, step, at, bot };
+  const api = Object.freeze({ DAY, DAYS, LUNCH, dayAt, SWOOP, LANE, ROOF, RAMP, CAR, LEG, CHUNK, LINES, laneX, baseSpeed, stop, stationName, create, input, step, at, bot });
   root.Rules = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);
