@@ -184,6 +184,7 @@
     try { await navigator.clipboard.writeText(shareText); text('share', 'Copied'); } catch { text('whyText', shareText); text('share', 'Copy above'); }
   };
   $('home').onclick = home;
+  const tips = (window.GAME_CONFIG || {}).tips; for (const a of document.querySelectorAll('.tip')) { a.hidden = !tips; if (tips) a.href = tips; }
   $('go').onclick = $('again').onclick = start; $('pause').onclick = pause; $('resume').onclick = resume;
   const setMute = m => { Sound.muted = m; $('waves').setAttribute('d', m ? 'M17 9l5 6M22 9l-5 6' : 'M17 9a4 4 0 0 1 0 6'); };
   setMute(!!store.get('mute')); $('mute').onclick = () => { setMute(!Sound.muted); store.set('mute', Sound.muted); };
