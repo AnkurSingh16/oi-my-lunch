@@ -71,17 +71,30 @@ const Cloud = (() => {
     const b = S.writeBatch(db); for (const l of LINES) b.delete(row(l)); b.delete(mine());
     await b.commit(); await A.deleteUser(u); name = ''; saved = null; forget(LINES);
   }
-  const why = e => ({
+  // Firebase keeps one account per email. If someone joined with Google and then tries GitHub (or the reverse), it refuses.
+  // Remember the refused login, and connect it as soon as they sign in the first way. After that, either one works.
+  const KINDS = { 'google.com': ['Google', () => A.GoogleAuthProvider], 'github.com': ['GitHub', () => A.GithubAuthProvider] };
+  let waiting = null;
+  async function signIn(id) {
+    try { await A.signInWithPopup(auth, provider(id)); } catch (e) {
+      if (e.code === 'auth/account-exists-with-different-credential') waiting = { id, email: e.customData && e.customData.email, cred: KINDS[id][1]().credentialFromError(e) };
+      throw e;
+    }
+    const w = waiting; waiting = null;
+    if (w && w.cred && w.id !== id && w.email === auth.currentUser.email) await A.linkWithCredential(auth.currentUser, w.cred).catch(() => {});   // still signed in if this fails
+  }
+  const clash = () => { const other = waiting && waiting.id === 'google.com' ? 'GitHub' : 'Google'; return `You already play with ${other}. Tap Sign in with ${other} once, and both will work from then on.`; };
+  const why = e => e && e.code === 'auth/account-exists-with-different-credential' ? clash() : ({
     'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': '',
     'auth/popup-blocked': 'Your browser blocked the login window. Allow pop-ups and try again.',
-    'auth/account-exists-with-different-credential': 'You’ve already joined with the other login. Use that one.',
+    'auth/network-request-failed': 'No connection. Check your internet and try again.',
     'permission-denied': 'That was too quick. Wait a few seconds and try again.',
     'resource-exhausted': 'The leaderboard is full up for today. Your score is safe on this device.',
-  }[e && e.code]) ?? 'Can’t reach the leaderboard right now. Your score is safe on this device.';
+  }[e && e.code]) ?? (/^auth\//.test(e && e.code) ? `Sign-in didn’t finish (${e.code.slice(5)}). Please try again.` : 'Can’t reach the leaderboard right now. Your score is safe on this device.');
 
   const api = {
     enabled: !!cfg, NAMES, LINES, merge, newName, load, sync, top, rename, remove, why, uid, get name() { return name; },
-    signIn: id => A.signInWithPopup(auth, provider(id)), signOut: () => A.signOut(auth).then(() => { name = ''; saved = null; }),
+    signIn, signOut: () => A.signOut(auth).then(() => { name = ''; saved = null; }),
   };
   if (typeof module !== 'undefined') module.exports = api;
   return api;
