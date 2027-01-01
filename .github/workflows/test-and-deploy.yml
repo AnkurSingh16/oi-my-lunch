@@ -19,6 +19,7 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
+      - run: sh scripts/stamp.sh game/index.html "$(echo "$GITHUB_SHA" | cut -c1-8)"
       - uses: actions/upload-pages-artifact@v3
         with: { path: game }
       - id: deploy
